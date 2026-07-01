@@ -81,12 +81,38 @@ aucmd({ "BufReadPost", "BufNewFile" }, {
   end,
 })
 
+local openwrt_fast_syntax_filetypes = {
+  javascript = true,
+  javascriptreact = true,
+  typescript = true,
+  typescriptreact = true,
+}
+
+local function tune_openwrt_window()
+  if not perf.is_openwrt() then
+    return
+  end
+
+  vim.wo.cursorline = false
+  vim.wo.list = false
+
+  if openwrt_fast_syntax_filetypes[vim.bo.filetype] then
+    vim.cmd "syntax sync minlines=16 maxlines=64"
+  end
+end
+
 aucmd("FileType", {
   group = group_name,
   callback = function(args)
     perf.apply_buffer(args.buf)
     perf.stop_builtin_treesitter(args.buf)
+    tune_openwrt_window()
   end,
+})
+
+aucmd({ "BufWinEnter", "WinEnter" }, {
+  group = augroup "OpenWrtWindowPerf",
+  callback = tune_openwrt_window,
 })
 
 aucmd("FileType", {
