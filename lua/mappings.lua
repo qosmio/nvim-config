@@ -1,5 +1,6 @@
 require "nvchad.mappings"
 
+local completion = require "plugins.config.completion"
 local map = vim.keymap.set
 
 local M = {}
@@ -302,22 +303,24 @@ M.gitsigns = {
   },
 }
 
-M.copilot = {
-  i = {
-    ["<C-j>"] = {
-      function()
-        require("copilot.suggestion").accept()
-      end,
-      "[copilot] accept suggestion",
+if completion.copilot_completion_enabled() then
+  M.copilot = {
+    i = {
+      ["<C-j>"] = {
+        function()
+          require("copilot.suggestion").accept()
+        end,
+        "[copilot] accept suggestion",
+      },
+      ["<C-k>"] = {
+        function()
+          require("copilot.suggestion").next()
+        end,
+        "[copilot] next suggestion",
+      },
     },
-    ["<C-k>"] = {
-      function()
-        require("copilot.suggestion").next()
-      end,
-      "[copilot] next suggestion",
-    },
-  },
-}
+  }
+end
 
 for _, section in pairs(M) do
   for mode, maps in pairs(section) do

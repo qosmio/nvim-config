@@ -74,7 +74,9 @@ local plugins = {
     config = function(_, opts)
       require("copilot").setup(opts)
     end,
-    opts = require "plugins.config.copilot",
+    opts = function()
+      return require "plugins.config.copilot"
+    end,
   },
   {
     "andrewwillette/copilot-cmp",

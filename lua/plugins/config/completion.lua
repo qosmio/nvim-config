@@ -7,6 +7,24 @@ local valid_backends = {
 
 local copilot_node_command
 local copilot_node_checked = false
+local copilot_host_blocked
+local copilot_host_checked = false
+
+local function is_openwrt_host()
+  local ok, utils = pcall(require, "utils")
+  local os_info = ok and utils.get_os_info() or nil
+  return os_info and os_info.id == "openwrt"
+end
+
+local function copilot_blocked_on_host()
+  if copilot_host_checked then
+    return copilot_host_blocked
+  end
+
+  copilot_host_checked = true
+  copilot_host_blocked = is_openwrt_host()
+  return copilot_host_blocked
+end
 
 local function valid_copilot_node(command)
   if not command or command == "" or vim.fn.executable(command) ~= 1 then
@@ -47,6 +65,10 @@ function M.is(backend)
 end
 
 function M.copilot_node_command()
+  if not M.copilot_enabled() then
+    return nil
+  end
+
   if copilot_node_checked then
     return copilot_node_command
   end
@@ -60,12 +82,16 @@ function M.copilot_node_command()
   return copilot_node_command
 end
 
+function M.copilot_enabled()
+  return vim.env.COPILOT_ENABLE ~= "false" and not copilot_blocked_on_host()
+end
+
 function M.copilot_node_available()
-  return M.copilot_node_command() ~= nil
+  return M.copilot_enabled() and M.copilot_node_command() ~= nil
 end
 
 function M.copilot_completion_enabled()
-  return vim.env.COPILOT_ENABLE ~= "false" and M.copilot_node_available()
+  return M.copilot_node_available()
 end
 
 return M

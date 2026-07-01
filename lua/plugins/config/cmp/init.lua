@@ -3,6 +3,7 @@ dofile(vim.g.base46_cache .. "cmp")
 local M = {}
 local cmp = require "cmp"
 local compare = require "cmp.config.compare"
+local completion = require "plugins.config.completion"
 local perf = require "plugins.config.perf"
 
 local function has_words_before()
@@ -40,9 +41,12 @@ local function get_default_cmp_source(opts)
   local primary = {
     { name = "nvim_lsp" },
     { name = "async_path" },
-    { name = "copilot" },
     { name = "nvim_lsp_document_symbol" },
   }
+
+  if completion.copilot_completion_enabled() then
+    table.insert(primary, 3, { name = "copilot" })
+  end
 
   if perf.lua_dev_enabled() then
     table.insert(primary, 1, { name = "lazydev", group_index = 0 })

@@ -281,12 +281,12 @@ return {
           return not perf.is_guarded_buffer(0)
         end,
       },
-      copilot = {
+      copilot = completion.copilot_completion_enabled() and {
         name = "Copilot",
         module = "blink.compat.source",
         min_keyword_length = 0,
         score_offset = 80,
-      },
+      } or nil,
       lazydev = {
         name = "LazyDev",
         module = "lazydev.integrations.blink",
