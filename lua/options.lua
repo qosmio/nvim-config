@@ -129,10 +129,6 @@ if os.getenv "LC_TERMINAL" == "iTerm2" then
 ]]
 end
 
-vim.g.loaded_perl_provider = 1
-vim.g.loaded_node_provider = 1
-vim.g.loaded_python3_provider = 1
-
 -- Clipboard
 local osc52 = {
   name = "OSC 52",
