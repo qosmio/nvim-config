@@ -44,15 +44,19 @@ local function fs_stat(path)
   end
 end
 
+function M.is_openwrt()
+  local ok, utils = pcall(require, "utils")
+  local os_info = ok and utils.get_os_info() or nil
+  return os_info and os_info.id == "openwrt"
+end
+
 function M.host_profile()
   local env_profile = vim.env.NVIM_PERF_PROFILE
   if env_profile and env_profile ~= "" then
     return env_profile
   end
 
-  local ok, utils = pcall(require, "utils")
-  local os_info = ok and utils.get_os_info() or nil
-  if os_info and os_info.id == "openwrt" then
+  if M.is_openwrt() then
     return "slow"
   end
 
@@ -179,6 +183,10 @@ end
 
 function M.stop_builtin_treesitter(bufnr)
   bufnr = bufnr or 0
+  if M.is_openwrt() and not M.is_guarded_buffer(bufnr) then
+    return
+  end
+
   if not M.is_slow_host() and not M.is_guarded_buffer(bufnr) then
     return
   end

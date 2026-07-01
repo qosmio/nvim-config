@@ -19,9 +19,18 @@ local plugins = {
   -- stylua: ignore end
   {
     "nvim-treesitter/nvim-treesitter",
+    init = function()
+      if perf.is_openwrt() then
+        treesitter.setup(nil, treesitter.opts)
+      end
+    end,
     lazy = false,
     opts = treesitter.opts,
-    build = ":TSUpdate",
+    build = function()
+      if not perf.is_openwrt() then
+        vim.cmd "TSUpdate"
+      end
+    end,
     config = treesitter.setup,
   },
   {

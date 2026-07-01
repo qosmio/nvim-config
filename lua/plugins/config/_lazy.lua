@@ -1,6 +1,17 @@
+local function is_openwrt_host()
+  local ok, utils = pcall(require, "utils")
+  local os_info = ok and utils.get_os_info() or nil
+  return os_info and os_info.id == "openwrt"
+end
+
 return {
   defaults = { lazy = true },
-  install = { colorscheme = { "nvchad" } },
+  install = {
+    -- Avoid startup installs on thin OpenWrt workspaces; lazy can crash while
+    -- rewriting lazy-lock.json for branchless/detached plugin checkouts.
+    missing = not is_openwrt_host(),
+    colorscheme = { "nvchad" },
+  },
 
   ui = {
     icons = {
