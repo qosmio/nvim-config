@@ -214,7 +214,7 @@ M.ft_aucmd({
 -- ucode
 M.ft_aucmd({
   "*.uc",
-}, "typescript")
+}, "javascript")
 
 --{{ FileType Indentation
 group_name = augroup "filetype_indentation"

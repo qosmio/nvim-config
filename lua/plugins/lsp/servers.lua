@@ -18,8 +18,11 @@ function M.setup()
         config = {}
       end
 
+      local server_enabled = config.enabled ~= false
       local executable = config.cmd and config.cmd[1]
-      if not executable or vim.fn.executable(executable) == 1 then
+      if server_enabled and (not executable or vim.fn.executable(executable) == 1) then
+        config = vim.tbl_extend("force", {}, config)
+        config.enabled = nil
         vim.lsp.config(server, config)
         vim.lsp.enable(server)
       end

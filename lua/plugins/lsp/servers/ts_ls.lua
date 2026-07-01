@@ -25,6 +25,8 @@ local function ts_root_dir(bufnr, on_dir)
 end
 
 return {
+  enabled = not perf.is_openwrt(),
+  cmd = { "typescript-language-server", "--stdio" },
   root_dir = ts_root_dir,
   settings = {
     javascript = {
