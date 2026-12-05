@@ -11,10 +11,20 @@ local treesitter = cfg "treesitter"
 -- end
 
 local plugins = {
+  {
+    "nvchad/base46",
+    lazy = false,
+    priority = 1000,
+    config = function()
+      if not vim.uv.fs_stat(vim.g.base46_cache .. "defaults") then
+        require("base46").load_all_highlights()
+      end
+    end,
+  },
   -- stylua: ignore start
   -- { "lukas-reineke/indent-blankline.nvim", enabled = false },
   { "windwp/nvim-autopairs",               enabled = false },
-  { "mason-org/mason.nvim",                opts = cfg "mason" },
+  { "mason-org/mason.nvim", dependencies = { "nvchad/base46" }, opts = cfg "mason" },
   { "lewis6991/gitsigns.nvim",             opts = cfg "gitsigns" },
   -- stylua: ignore end
   {
@@ -24,13 +34,12 @@ local plugins = {
         treesitter.setup(nil, treesitter.opts)
       end
     end,
+    -- The legacy query handlers on master are incompatible with Neovim 0.12+.
+    branch = vim.fn.has "nvim-0.12" == 1 and "main" or "master",
     lazy = false,
+    dependencies = { "mason-org/mason.nvim" },
     opts = treesitter.opts,
-    build = function()
-      if not perf.is_openwrt() then
-        vim.cmd "TSUpdate"
-      end
-    end,
+    build = treesitter.build,
     config = treesitter.setup,
   },
   {
@@ -223,7 +232,6 @@ local plugins = {
     "neovim/nvim-lspconfig",
     event = { "BufReadPre", "BufNewFile" },
     config = function()
-      require("nvchad.configs.lspconfig").defaults()
       require("plugins.lsp.servers").setup()
     end,
   },
@@ -231,34 +239,8 @@ local plugins = {
     "konradmalik/git-conflict.nvim",
     event = "BufRead",
     config = function()
-      vim.api.nvim_create_autocmd("User", {
-        pattern = "GitConflictDetected",
-        callback = function()
-          vim.notify("Conflict detected in " .. vim.fn.expand "<afile>")
-        end,
-      })
-      require("git-conflict").setup {
-        disable_diagnostics = false,
-        debug = false,
-        default_mappings = true, -- disable buffer local mapping created by this plugin
-        list_opener = "copen", -- command or function to open the conflicts list
-        highlights = {
-          current = "DiffAdd",
-          incoming = "DiffText",
-          -- ancestor = "GitConflictAncestor",
-        },
-      }
-      vim.api.nvim_set_hl(0, "GitConflictCurrent", {})
-      vim.api.nvim_set_hl(0, "GitConflictAncestor", {})
-      vim.api.nvim_set_hl(0, "GitConflictIncoming", {})
+      require("plugins.config.git_conflict").setup()
     end,
-    keys = {
-      { "<Leader>gcb", "<cmd>GitConflictChooseBoth<CR>", desc = "choose both" },
-      { "<Leader>gcn", "<cmd>GitConflictNextConflict<CR>", desc = "move to next conflict" },
-      { "<Leader>gcc", "<cmd>GitConflictChooseOurs<CR>", desc = "choose current" },
-      { "<Leader>gcp", "<cmd>GitConflictPrevConflict<CR>", desc = "move to prev conflict" },
-      { "<Leader>gci", "<cmd>GitConflictChooseTheirs<CR>", desc = "choose incoming" },
-    },
   },
   {
     "echasnovski/mini.align",

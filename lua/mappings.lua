@@ -60,6 +60,12 @@ end
 
 M.misc = {
   n = {
+    ["<leader>mm"] = {
+      function()
+        require("utils.mason_updates").check()
+      end,
+      "Review Mason updates",
+    },
     ["d"] = { '"_d' },
     ["x"] = { '"_x' },
     ["<C-o>"] = {

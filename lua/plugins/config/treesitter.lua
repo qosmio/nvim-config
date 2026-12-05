@@ -18,6 +18,7 @@ local ensure_installed = {
   "python",
   "toml",
   "vim",
+  "vimdoc",
   "yaml",
   "zsh",
 }
@@ -35,6 +36,46 @@ local disable_treesitter_host = slow_host and not perf.is_openwrt()
 local installing_parsers = {}
 local pending_buffer_retries = {}
 local setup_done = false
+
+---@class UserTreesitterInstallTask
+---@field wait fun(self: UserTreesitterInstallTask, timeout: integer): boolean?
+
+---@class UserTreesitterBackend
+---@field setup fun(options: table)
+---@field install fun(parsers: string[]): UserTreesitterInstallTask? # Only the modern API returns a task.
+---@field update? fun(parsers?: string[], options?: table): UserTreesitterInstallTask
+---@field indentexpr? fun(): integer
+
+---@type UserTreesitterBackend?
+local backend
+
+-- The frozen master branch and the rewritten main branch expose different APIs.
+---@return UserTreesitterBackend?
+local function treesitter_backend()
+  if backend then
+    return backend
+  end
+  local ok, ts = pcall(require, "nvim-treesitter")
+  if not ok then
+    return nil
+  end
+  if type(ts.install) == "function" then
+    backend = ts
+  else
+    backend = {
+      setup = function(options)
+        vim.opt.runtimepath:prepend(options.install_dir)
+        require("nvim-treesitter.configs").setup {
+          parser_install_dir = options.install_dir,
+        }
+      end,
+      install = function(parsers)
+        require("nvim-treesitter.install").ensure_installed(parsers)
+      end,
+    }
+  end
+  return backend
+end
 
 local function can_install_parsers()
   if slow_host then
@@ -86,42 +127,15 @@ local function language_for_buffer(bufnr)
   return filetype
 end
 
-local function missing_parsers(nvim_treesitter, parsers)
-  if not nvim_treesitter then
-    return {}
-  end
-
-  local ok, installed = pcall(nvim_treesitter.get_installed, "parsers")
-  if not ok then
-    return parsers
-  end
-
-  local installed_set = to_set(installed)
+local function missing_parsers(parsers)
   return vim.tbl_filter(function(parser)
-    return not installed_set[parser]
+    local ok, loaded = pcall(vim.treesitter.language.add, parser)
+    return not (ok and loaded)
   end, parsers)
 end
 
-local function runtime_parser_available(parser)
-  if vim.treesitter.language and vim.treesitter.language.add then
-    return pcall(vim.treesitter.language.add, parser)
-  end
-
-  return false
-end
-
-local function parser_installed(nvim_treesitter, parser)
-  if not nvim_treesitter then
-    return runtime_parser_available(parser)
-  end
-
-  local ok, installed = pcall(nvim_treesitter.get_installed, "parsers")
-  if not ok then
-    return runtime_parser_available(parser)
-  end
-
-  local installed_set = to_set(installed)
-  if installed_set[parser] then
+local function parser_installed(parser)
+  if #missing_parsers { parser } == 0 then
     installing_parsers[parser] = nil
     return true
   end
@@ -143,21 +157,14 @@ local function install_parsers(nvim_treesitter, parsers, opts)
   end
 
   if #requested > 0 then
-    nvim_treesitter.install(requested)
+    local ok, err = pcall(nvim_treesitter.install, requested)
+    if not ok then
+      for _, parser in ipairs(requested) do
+        installing_parsers[parser] = nil
+      end
+      vim.notify("Treesitter parser installation failed: " .. tostring(err), vim.log.levels.WARN)
+    end
   end
-end
-
-local function install_missing_parsers(opts)
-  if #opts.ensure_installed == 0 then
-    return
-  end
-
-  local ok, nvim_treesitter = pcall(require, "nvim-treesitter")
-  if not ok then
-    return
-  end
-
-  install_parsers(nvim_treesitter, missing_parsers(nvim_treesitter, opts.ensure_installed), opts)
 end
 
 local function configure_filetype_languages()
@@ -217,13 +224,7 @@ local function retry_enable_for_buffer(bufnr, lang, opts)
         return
       end
 
-      local ok, nvim_treesitter = pcall(require, "nvim-treesitter")
-      if not ok then
-        pending_buffer_retries[key] = nil
-        return
-      end
-
-      if parser_installed(nvim_treesitter, lang) then
+      if parser_installed(lang) then
         pending_buffer_retries[key] = nil
         enable_for_buffer(bufnr, opts)
         return
@@ -234,6 +235,7 @@ local function retry_enable_for_buffer(bufnr, lang, opts)
         retry()
       else
         pending_buffer_retries[key] = nil
+        installing_parsers[lang] = nil
       end
     end, opts.install_retry_ms or 1000)
   end
@@ -251,12 +253,8 @@ enable_for_buffer = function(bufnr, opts)
     return
   end
 
-  local ok, nvim_treesitter = pcall(require, "nvim-treesitter")
-  if not ok then
-    nvim_treesitter = nil
-  end
-
-  if not parser_installed(nvim_treesitter, lang) then
+  local nvim_treesitter = (opts.auto_install or opts.indent) and treesitter_backend() or nil
+  if not parser_installed(lang) then
     if uses_additional_regex(lang, opts) then
       enable_regex_syntax(bufnr)
     end
@@ -283,7 +281,9 @@ enable_for_buffer = function(bufnr, opts)
   end
 
   if opts.indent and nvim_treesitter then
-    vim.bo[bufnr].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
+    vim.bo[bufnr].indentexpr = nvim_treesitter.indentexpr
+        and "v:lua.require'nvim-treesitter'.indentexpr()"
+      or "nvim_treesitter#indent()"
   end
 end
 
@@ -306,15 +306,23 @@ function M.setup(_, user_opts)
 
   local merged = vim.tbl_deep_extend("force", opts, user_opts or {})
 
-  local ok, nvim_treesitter = pcall(require, "nvim-treesitter")
-  if ok then
-    nvim_treesitter.setup {
-      install_dir = merged.install_dir,
-    }
+  local ts = (merged.auto_install or merged.indent) and treesitter_backend() or nil
+  if ts then
+    ts.setup { install_dir = merged.install_dir }
+    if merged.auto_install then
+      if ts.update then
+        require("plugins.config.treesitter_bootstrap").ensure_parsers(ts, merged.ensure_installed)
+      else
+        -- Help-tag generation can run before the async parser installs finish.
+        if not parser_installed "vimdoc" then
+          require("nvim-treesitter.install").ensure_installed_sync { "vimdoc" }
+        end
+        install_parsers(ts, missing_parsers(merged.ensure_installed), merged)
+      end
+    end
   end
 
   configure_filetype_languages()
-  install_missing_parsers(merged)
 
   vim.api.nvim_create_autocmd("FileType", {
     group = vim.api.nvim_create_augroup("UserTreesitterStart", { clear = true }),
@@ -324,6 +332,22 @@ function M.setup(_, user_opts)
   })
 
   enable_for_buffer(vim.api.nvim_get_current_buf(), merged)
+end
+
+function M.build()
+  if not opts.auto_install then
+    return
+  end
+  local ts = treesitter_backend()
+  if not ts then
+    return
+  end
+  ts.setup { install_dir = opts.install_dir }
+  if ts.update then
+    require("plugins.config.treesitter_bootstrap").ensure_parsers(ts, opts.ensure_installed)
+  else
+    vim.cmd "TSUpdateSync"
+  end
 end
 
 M.opts = opts
