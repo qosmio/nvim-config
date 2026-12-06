@@ -1,5 +1,19 @@
 local M = {}
 
+local function parser_developer_dir()
+  if vim.fn.has "mac" ~= 1 or vim.env.DEVELOPER_DIR ~= nil then
+    return
+  end
+  local probe = { "/usr/bin/xcrun", "--find", "clang" }
+  if vim.system(probe):wait().code == 0 then
+    return
+  end
+  local dir = "/Library/Developer/CommandLineTools"
+  if vim.system(probe, { env = { DEVELOPER_DIR = dir } }):wait().code == 0 then
+    return dir
+  end
+end
+
 local function cli_available()
   if vim.fn.executable "tree-sitter" ~= 1 then
     return false
@@ -58,12 +72,26 @@ function M.ensure_parsers(ts, languages)
     end
   end
 
-  local options = { max_jobs = 4 }
-  assert(ts.update(nil, options):wait(300000), "Tree-sitter parser update failed")
-  assert(
-    ts.install(vim.tbl_keys(wanted), options):wait(300000),
-    "Tree-sitter parser installation failed"
-  )
+  local function install()
+    local options = { max_jobs = 4 }
+    assert(ts.update(nil, options):wait(300000), "Tree-sitter parser update failed")
+    assert(
+      ts.install(vim.tbl_keys(wanted), options):wait(300000),
+      "Tree-sitter parser installation failed"
+    )
+  end
+
+  local dir = parser_developer_dir()
+  if dir then
+    vim.env.DEVELOPER_DIR = dir
+    local ok, err = pcall(install)
+    vim.env.DEVELOPER_DIR = nil
+    if not ok then
+      error(err, 0)
+    end
+  else
+    install()
+  end
 end
 
 return M
