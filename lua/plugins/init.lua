@@ -53,8 +53,19 @@ local plugins = {
         enable_autocmd = false,
       }
       opts.ignore = "^$"
-      opts.pre_hook =
+      local context_comment =
         require("ts_context_commentstring.integrations.comment_nvim").create_pre_hook()
+      opts.pre_hook = function(ctx)
+        -- Neovim 0.12 can return nil for a missing parser. Comment.nvim
+        -- otherwise tries to walk that parser before using 'commentstring'.
+        if ctx.ctype == require("Comment.utils").ctype.linewise then
+          local ok, parser = pcall(vim.treesitter.get_parser, 0)
+          if not ok or not parser then
+            return require("Comment.ft").get(vim.bo.filetype, ctx.ctype) or vim.bo.commentstring
+          end
+        end
+        return context_comment(ctx)
+      end
     end,
   },
   { "folke/which-key.nvim", enabled = true },
