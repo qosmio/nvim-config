@@ -24,6 +24,8 @@ return {
 
   performance = {
     rtp = {
+      -- Keep distro parser directories available to :helptags on first install.
+      reset = false,
       disabled_plugins = {
         "2html_plugin",
         "tohtml",

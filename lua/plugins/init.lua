@@ -15,6 +15,13 @@ local plugins = {
     "nvchad/base46",
     lazy = false,
     priority = 1000,
+    build = function()
+      -- On first install, nvconfig arrives with the UI in a later install round.
+      -- The config hook below builds the initial cache after that round.
+      if vim.uv.fs_stat(vim.g.base46_cache .. "defaults") then
+        require("base46").load_all_highlights()
+      end
+    end,
     config = function()
       if not vim.uv.fs_stat(vim.g.base46_cache .. "defaults") then
         require("base46").load_all_highlights()
