@@ -14,13 +14,18 @@ local sources = {
   diagnostics.zsh,
 }
 
+local function shellcheck_available()
+  return vim.fn.executable "shellcheck" == 1
+end
+
 local extra = {
   -- Bash
   -- diagnostics.shellcheck.with { diagnostics_format = "#{m} [#{c}]" },
   require("none-ls-shellcheck.diagnostics").with {
+    runtime_condition = shellcheck_available,
     extra_args = { "--rcfile", vim.fn.stdpath "config" .. "/lua/plugins/config/.shellcheckrc" },
   },
-  require "none-ls-shellcheck.code_actions",
+  require("none-ls-shellcheck.code_actions").with { runtime_condition = shellcheck_available },
 }
 
 local os_info = utils.get_os_info()

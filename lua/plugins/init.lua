@@ -10,6 +10,51 @@ local treesitter = cfg "treesitter"
 --   return "registry." .. mod
 -- end
 
+-- Most Mason packages share their executable's name.
+local formatter_packages = {
+  ["cmake-format"] = "cmakelang",
+  crossplane = "crossplane-ng",
+  stylua = "stylua-ng",
+}
+
+local function ensure_buffer_tools(bufnr)
+  local conform = require "conform"
+  local missing = {}
+  for _, name in ipairs(conform.list_formatters_for_buffer(bufnr)) do
+    local config = conform.get_formatter_config(name, bufnr)
+    if config and not config.format then
+      local info = conform.get_formatter_info(name, bufnr)
+      if vim.fn.executable(info.command) == 0 then
+        table.insert(missing, formatter_packages[info.command] or info.command)
+      end
+    end
+  end
+  if vim.bo[bufnr].filetype == "sh" and vim.fn.executable "shellcheck" == 0 then
+    table.insert(missing, "shellcheck")
+  end
+  if #missing == 0 then
+    return
+  end
+
+  local registry = require "mason-registry"
+  registry.refresh(vim.schedule_wrap(function()
+    for _, name in ipairs(missing) do
+      local found, pkg = pcall(registry.get_package, name)
+      if not found then
+        local message = name == "rustfmt" and "Install rustfmt with rustup component add rustfmt"
+          or ("Mason could not find %s. See :MasonLog"):format(name)
+        vim.notify_once(message, vim.log.levels.WARN)
+      elseif not pkg:is_installed() and not pkg:is_installing() and not pkg:is_uninstalling() then
+        pkg:install({}, vim.schedule_wrap(function(ok)
+          if not ok then
+            vim.notify(("Mason failed to install %s. See :MasonLog"):format(name), vim.log.levels.ERROR)
+          end
+        end))
+      end
+    end
+  end))
+end
+
 local plugins = {
   {
     "nvchad/base46",
@@ -152,6 +197,18 @@ local plugins = {
   {
     "stevearc/conform.nvim",
     cmd = { "ConformInfo" },
+    init = function()
+      if not perf.is_openwrt() then
+        vim.api.nvim_create_autocmd("FileType", {
+          group = vim.api.nvim_create_augroup("MasonFormatters", { clear = true }),
+          callback = function(event)
+            if vim.bo[event.buf].buftype == "" then
+              ensure_buffer_tools(event.buf)
+            end
+          end,
+        })
+      end
+    end,
     opts = cfg "conform",
   },
   {

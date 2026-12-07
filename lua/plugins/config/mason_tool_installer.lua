@@ -2,17 +2,10 @@ local utils = require "utils"
 
 local servers = {
   "bash-language-server",
-  "shfmt",
 }
 
 local extra = {
-  "shellcheck",
-  "ruff",
-  "yamlfmt",
   "yamllint",
-  "usort",
-  "taplo",
-  "stylua-ng",
   "typescript-language-server",
   "basedpyright",
   "pyrefly",
