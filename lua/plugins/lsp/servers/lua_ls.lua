@@ -39,16 +39,17 @@ local function lua_root(bufnr, on_dir)
 end
 
 local function workspace_library()
+  local plugins = require("lazy.core.config").options.root
   local library = {
     vim.fs.joinpath(vim.fn.expand "$VIMRUNTIME", "lua"),
-    vim.fs.joinpath(vim.fn.stdpath "data", "lazy", "ui", "nvchad_types"),
+    vim.fs.joinpath(plugins, "ui", "nvchad_types"),
     "${3rd}/luv/library",
   }
 
   if not slow_host then
     table.insert(
       library,
-      vim.fs.joinpath(vim.fn.stdpath "data", "lazy", "lazy.nvim", "lua", "lazy")
+      vim.fs.joinpath(plugins, "lazy.nvim", "lua", "lazy")
     )
   end
 

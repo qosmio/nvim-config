@@ -286,7 +286,7 @@ local plugins = {
         return perf.should_enable_lua_dev(root)
       end,
       library = {
-        vim.fn.stdpath "data" .. "/lazy/ui/nvchad_types",
+        require("lazy.core.config").options.root .. "/ui/nvchad_types",
         -- See the configuration section for more details
         { path = "/usr/share/lua/5.1", words = { "ngx" } },
       },

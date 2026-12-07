@@ -5,7 +5,8 @@ vim.g.mapleader = " "
 require("utils.diagnostics").setup()
 
 -- bootstrap lazy and all plugins
-local lazypath = vim.fn.stdpath "data" .. "/lazy/lazy.nvim"
+local lazy_config = require "plugins.config._lazy"
+local lazypath = lazy_config.root .. "/lazy.nvim"
 
 if not vim.uv.fs_stat(lazypath) then
   local repo = "https://github.com/folke/lazy.nvim.git"
@@ -13,8 +14,6 @@ if not vim.uv.fs_stat(lazypath) then
 end
 
 vim.opt.rtp:prepend(lazypath)
-
-local lazy_config = require "plugins.config._lazy"
 
 ---@generic T
 ---@param key string
